@@ -1,0 +1,8 @@
+# Never commit session data. This repository is public by design and holds
+# methodology only -- the underlying project contains medical and family detail.
+*.fit
+*.csv
+*.gpx
+*.tcx
+__pycache__/
+*.pyc
