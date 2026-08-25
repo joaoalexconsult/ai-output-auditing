@@ -126,6 +126,28 @@ def find_window(recs: list[Record], target_power: float) -> tuple[int, int, Guar
     start = head_runs[-1][-1] + 1 if head_runs else naive_start
 
     span = end - start + 1
+
+    # A session ridden BELOW the target never sustains the entry threshold: only
+    # scattered samples cross it, so the leading sub-threshold run can extend past
+    # the last qualifying sample and push `start` beyond `end`. That is not a
+    # window, and dividing by its length used to raise ZeroDivisionError instead
+    # of saying so. Reduced-intensity rides are a legitimate input -- the answer
+    # is "M1 does not apply", not a stack trace.
+    if span <= 0:
+        qualifying = sum(1 for r in recs if r.power >= entry)
+        mean_power = sum(r.power for r in recs) / len(recs) if recs else 0.0
+        sys.exit(
+            f"M1 found no usable window: only {qualifying} of {len(recs)} samples "
+            f"reach {entry:.0f} W, and they are scattered rather than sustained "
+            f"(mean power {mean_power:.1f} W against a {target_power:.0f} W target). "
+            f"Skipping the leading ramp moved the start past the last qualifying "
+            f"sample.\n"
+            f"This is what a deliberately reduced-intensity ride looks like. M1 does "
+            f"not apply and the session is NOT comparable to the series. Re-run with "
+            f"--target-power set to the intensity actually ridden if you want the "
+            f"block statistics; do not publish the result as a Table 4 row."
+        )
+
     realised = sum(recs[i].power for i in range(start, end + 1)) / span
 
     guard = GuardResult(
